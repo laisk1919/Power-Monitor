@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3-Phase Power Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.connected {
+            background: #4ade80;
+        }
+
+        .status-indicator.disconnected {
+            background: #ef4444;
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: #4ade80;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .phase-card {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            color: white;
+        }
+
+        .phase-card.phase1 {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .phase-card.phase2 {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+        }
+
+        .phase-card.phase3 {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+        }
+
+        .phase-header {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .phase-value {
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .alarm-status {
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .alarm-status.normal {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .alarm-status.alert {
+            background: #fee2e2;
+            color: #991b1b;
+            animation: shake 0.5s infinite;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .config-display {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: #f3f4f6;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .config-item {
+            text-align: center;
+        }
+
+        .config-label {
+            font-size: 12px;
+            color: #6b7280;
+            margin-bottom: 5px;
+        }
+
+        .config-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #1f2937;
+        }
+
+        .log {
+            background: #1f2937;
+            color: #10b981;
+            padding: 10px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 150px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚡ 3-Phase Power Monitor</h1>
+            <p>Bluetooth Control Interface</p>
+        </div>
+
+        <!-- Connection Card -->
+        <div class="card">
+            <h3 style="margin-bottom: 15px;">
+                <span class="status-indicator" id="statusIndicator"></span>
+                <span id="connectionStatus">Disconnected</span>
+            </h3>
+            <button class="btn btn-primary" id="connectBtn" onclick="connectBluetooth()">
+                Connect to Device
+            </button>
+        </div>
+
+        <!-- Real-time Status Card -->
+        <div class="card" id="statusCard" style="display: none;">
+            <h3 style="margin-bottom: 15px;">Current Status</h3>
+            
+            <div class="alarm-status normal" id="alarmStatus">
+                ✓ System Normal
+            </div>
+
+            <div class="phase-card phase1">
+                <div class="phase-header">Phase 1</div>
+                <div class="phase-value" id="phase1Value">-- A</div>
+            </div>
+
+            <div class="phase-card phase2">
+                <div class="phase-header">Phase 2</div>
+                <div class="phase-value" id="phase2Value">-- A</div>
+            </div>
+
+            <div class="phase-card phase3">
+                <div class="phase-header">Phase 3</div>
+                <div class="phase-value" id="phase3Value">-- A</div>
+            </div>
+
+            <button class="btn btn-success" onclick="sendCommand('STATUS')">
+                🔄 Refresh Status
+            </button>
+        </div>
+
+        <!-- Configuration Card -->
+        <div class="card" id="configCard" style="display: none;">
+            <h3 style="margin-bottom: 15px;">Configuration</h3>
+            
+            <div class="config-display">
+                <div class="config-item">
+                    <div class="config-label">Baseline</div>
+                    <div class="config-value" id="baselineDisplay">--A</div>
+                </div>
+                <div class="config-item">
+                    <div class="config-label">Drop Threshold</div>
+                    <div class="config-value" id="dropDisplay">--A</div>
+                </div>
+                <div class="config-item">
+                    <div class="config-label">Trigger At</div>
+                    <div class="config-value" id="triggerDisplay">--A</div>
+                </div>
+            </div>
+
+            <button class="btn btn-primary" onclick="sendCommand('GETCONFIG')">
+                📊 Get Config
+            </button>
+
+            <div class="input-group">
+                <label>Baseline Current (A)</label>
+                <input type="number" id="baselineInput" placeholder="e.g., 20.5" step="0.5" min="1" max="30">
+            </div>
+
+            <button class="btn btn-primary" onclick="setBaseline()">
+                💾 Set Baseline
+            </button>
+
+            <div class="input-group">
+                <label>Drop Threshold (A)</label>
+                <input type="number" id="dropInput" placeholder="e.g., 2.0" step="0.5" min="0.5" max="10">
+            </div>
+
+            <button class="btn btn-primary" onclick="setDropThreshold()">
+                💾 Set Threshold
+            </button>
+        </div>
+
+        <!-- Control Card -->
+        <div class="card" id="controlCard" style="display: none;">
+            <h3 style="margin-bottom: 15px;">Controls</h3>
+            
+            <button class="btn btn-danger" onclick="resetAlarm()">
+                🔕 Reset Alarm
+            </button>
+
+            <button class="btn btn-primary" onclick="disconnectBluetooth()">
+                🔌 Disconnect
+            </button>
+        </div>
+
+        <!-- Log Card -->
+        <div class="card" id="logCard" style="display: none;">
+            <h3 style="margin-bottom: 10px;">Activity Log</h3>
+            <div class="log" id="logOutput"></div>
+        </div>
+    </div>
+
+    <script>
+        let bluetoothDevice;
+        let characteristic;
+        let logEntries = [];
+
+        function addLog(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            logEntries.unshift(`[${timestamp}] ${message}`);
+            if (logEntries.length > 20) logEntries.pop();
+            
+            const logOutput = document.getElementById('logOutput');
+            logOutput.innerHTML = logEntries.map(entry => 
+                `<div class="log-entry">${entry}</div>`
+            ).join('');
+        }
+
+        async function connectBluetooth() {
+            try {
+                addLog('Searching for Bluetooth devices...');
+                
+                // Request Bluetooth device
+                bluetoothDevice = await navigator.bluetooth.requestDevice({
+                    filters: [{ services: ['0000ffe0-0000-1000-8000-00805f9b34fb'] }], // HC-05 service
+                    optionalServices: ['0000ffe0-0000-1000-8000-00805f9b34fb']
+                });
+
+                addLog('Connecting to ' + bluetoothDevice.name);
+
+                // Connect to GATT server
+                const server = await bluetoothDevice.gatt.connect();
+                const service = await server.getPrimaryService('0000ffe0-0000-1000-8000-00805f9b34fb');
+                characteristic = await service.getCharacteristic('0000ffe1-0000-1000-8000-00805f9b34fb');
+
+                // Start notifications
+                await characteristic.startNotifications();
+                characteristic.addEventListener('characteristicvaluechanged', handleNotifications);
+
+                // Update UI
+                document.getElementById('statusIndicator').classList.add('connected');
+                document.getElementById('connectionStatus').textContent = 'Connected';
+                document.getElementById('connectBtn').textContent = 'Connected';
+                document.getElementById('connectBtn').disabled = true;
+                
+                document.getElementById('statusCard').style.display = 'block';
+                document.getElementById('configCard').style.display = 'block';
+                document.getElementById('controlCard').style.display = 'block';
+                document.getElementById('logCard').style.display = 'block';
+
+                addLog('✓ Connected successfully');
+                
+                // Auto-fetch status
+                setTimeout(() => sendCommand('STATUS'), 500);
+                setTimeout(() => sendCommand('GETCONFIG'), 1000);
+
+            } catch (error) {
+                addLog('✗ Connection failed: ' + error);
+                alert('Failed to connect: ' + error);
+            }
+        }
+
+        function handleNotifications(event) {
+            const value = new TextDecoder().decode(event.target.value);
+            addLog('◄ ' + value.trim());
+            parseResponse(value);
+        }
+
+        function parseResponse(data) {
+            // Parse phase currents
+            if (data.includes('Phase 1:')) {
+                const match = data.match(/Phase 1: ([\d.]+)A/);
+                if (match) document.getElementById('phase1Value').textContent = match[1] + ' A';
+            }
+            if (data.includes('Phase 2:')) {
+                const match = data.match(/Phase 2: ([\d.]+)A/);
+                if (match) document.getElementById('phase2Value').textContent = match[1] + ' A';
+            }
+            if (data.includes('Phase 3:')) {
+                const match = data.match(/Phase 3: ([\d.]+)A/);
+                if (match) document.getElementById('phase3Value').textContent = match[1] + ' A';
+            }
+
+            // Parse alarm status
+            if (data.includes('Alarm: ACTIVE')) {
+                document.getElementById('alarmStatus').classList.remove('normal');
+                document.getElementById('alarmStatus').classList.add('alert');
+                document.getElementById('alarmStatus').textContent = '⚠️ ALARM ACTIVE';
+            } else if (data.includes('Alarm: Normal')) {
+                document.getElementById('alarmStatus').classList.remove('alert');
+                document.getElementById('alarmStatus').classList.add('normal');
+                document.getElementById('alarmStatus').textContent = '✓ System Normal';
+            }
+
+            // Parse configuration
+            if (data.includes('Baseline Current:')) {
+                const match = data.match(/Baseline Current: ([\d.]+)A/);
+                if (match) {
+                    document.getElementById('baselineDisplay').textContent = match[1] + 'A';
+                    document.getElementById('baselineInput').value = match[1];
+                }
+            }
+            if (data.includes('Drop Threshold:')) {
+                const match = data.match(/Drop Threshold: ([\d.]+)A/);
+                if (match) {
+                    document.getElementById('dropDisplay').textContent = match[1] + 'A';
+                    document.getElementById('dropInput').value = match[1];
+                }
+            }
+            if (data.includes('Alarm Trigger:')) {
+                const match = data.match(/Alarm Trigger: ([\d.]+)A/);
+                if (match) document.getElementById('triggerDisplay').textContent = match[1] + 'A';
+            }
+        }
+
+        async function sendCommand(command) {
+            if (!characteristic) {
+                alert('Not connected to device');
+                return;
+            }
+
+            try {
+                const encoder = new TextEncoder();
+                await characteristic.writeValue(encoder.encode(command + '\n'));
+                addLog('► ' + command);
+            } catch (error) {
+                addLog('✗ Send failed: ' + error);
+                alert('Failed to send command: ' + error);
+            }
+        }
+
+        async function setBaseline() {
+            const value = document.getElementById('baselineInput').value;
+            if (!value || value < 1 || value > 30) {
+                alert('Please enter a valid baseline current (1-30A)');
+                return;
+            }
+            await sendCommand('SETBASE:' + value);
+            setTimeout(() => sendCommand('GETCONFIG'), 500);
+        }
+
+        async function setDropThreshold() {
+            const value = document.getElementById('dropInput').value;
+            if (!value || value < 0.5 || value > 10) {
+                alert('Please enter a valid drop threshold (0.5-10A)');
+                return;
+            }
+            await sendCommand('SETDROP:' + value);
+            setTimeout(() => sendCommand('GETCONFIG'), 500);
+        }
+
+        async function resetAlarm() {
+            await sendCommand('RESET');
+            setTimeout(() => sendCommand('STATUS'), 500);
+        }
+
+        async function disconnectBluetooth() {
+            if (bluetoothDevice && bluetoothDevice.gatt.connected) {
+                await bluetoothDevice.gatt.disconnect();
+                addLog('✓ Disconnected');
+            }
+            
+            document.getElementById('statusIndicator').classList.remove('connected');
+            document.getElementById('connectionStatus').textContent = 'Disconnected';
+            document.getElementById('connectBtn').textContent = 'Connect to Device';
+            document.getElementById('connectBtn').disabled = false;
+            
+            document.getElementById('statusCard').style.display = 'none';
+            document.getElementById('configCard').style.display = 'none';
+            document.getElementById('controlCard').style.display = 'none';
+        }
+
+        // Check for Web Bluetooth support
+        if (!navigator.bluetooth) {
+            alert('Web Bluetooth is not supported in this browser. Please use Chrome on Android or a compatible browser.');
+        }
+    </script>
+</body>
+</html>
